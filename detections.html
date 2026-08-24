@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RoadVision — Detections</title>
+  <meta name="description" content="RoadVision illegal plate detections — view flagged number plates with manipulation analysis and violations." />
+  <style>html,body{background:#0D141D;margin:0;padding:0;}</style>
+  <link rel="stylesheet" href="styles.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet" />
+</head>
+<body>
+  <div class="app-layout">
+    <!-- Sidebar Slot -->
+    <div id="sidebar-slot"></div>
+
+    <!-- Main Area -->
+    <div class="main-area">
+      <!-- Header Slot -->
+      <div id="header-slot"></div>
+
+      <!-- Main Content -->
+      <div class="main-content">
+        <!-- Page Intro -->
+        <div class="section-header" style="margin-bottom:24px;">
+          <h2>Illegal Plate Detections</h2>
+          <span class="badge alert" id="flaggedCount">
+            <span class="material-symbols-outlined" style="font-size:14px">warning</span>
+            <span id="flaggedNumber">0</span> Flagged
+          </span>
+        </div>
+
+        <!-- Loading State -->
+        <div id="loadingState" style="text-align:center; padding:60px 20px;">
+          <div style="font-size:48px; color:var(--text-muted); margin-bottom:16px;">
+            <span class="material-symbols-outlined" style="font-size:48px;">hourglass_empty</span>
+          </div>
+          <p style="color:var(--text-muted); font-size:14px;">Loading detections...</p>
+        </div>
+
+        <!-- Empty State -->
+        <div id="emptyState" style="text-align:center; padding:60px 20px; display:none;">
+          <div style="font-size:48px; color:var(--text-muted); margin-bottom:16px;">
+            <span class="material-symbols-outlined" style="font-size:48px;">search_off</span>
+          </div>
+          <h3 style="margin-bottom:8px; color:var(--text);">No Detections Yet</h3>
+          <p style="color:var(--text-muted); font-size:14px; margin-bottom:24px;">
+            Upload a video on the Dashboard to start detecting illegal plates.
+          </p>
+          <a href="index.html" class="btn-primary" style="display:none">
+            <span class="material-symbols-outlined" style="font-size:18px;">upload</span>
+            Go to Dashboard
+          </a>
+        </div>
+
+        <!-- Detections Grid -->
+        <div class="detections-grid" id="detectionsGrid" style="display:none;">
+          <!-- Detection cards will be dynamically inserted here -->
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- Evidence Modal -->
+  <div class="evidence-modal" id="evidenceModal">
+    <div class="evidence-modal-content">
+      <button class="evidence-modal-close" id="evidenceModalClose">
+        <span class="material-symbols-outlined">close</span>
+      </button>
+      <img id="evidenceModalImg" src="" alt="Evidence frame" />
+      <div class="evidence-modal-details" id="evidenceModalDetails"></div>
+    </div>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="components/loader.js"></script>
+  <script src="components/evidence-store.js"></script>
+  <script src="components/glare-hover.js"></script>
+  <script src="api-client.js"></script>
+  <script>
+    // ============ Load Real Detections ============
+    const detectionsGrid = document.getElementById('detectionsGrid');
+    const loadingState = document.getElementById('loadingState');
+    const emptyState = document.getElementById('emptyState');
+    const flaggedNumber = document.getElementById('flaggedNumber');
+
+    // Load detections from database (saved from dashboard upload or live monitoring)
+    async function loadDetections() {
+      try {
+        // Get only violations from database
+        const violations = await RoadVisionAPI.Detection.getAll(true);
+        
+        if (violations.length === 0) {
+          loadingState.style.display = 'none';
+          emptyState.style.display = 'block';
+          flaggedNumber.textContent = '0';
+          return;
+        }
+
+        // Update count
+        flaggedNumber.textContent = violations.length;
+
+        // Render detection cards
+        detectionsGrid.innerHTML = violations.map((det, index) => {
+          const confidence = Math.round(det.confidence * 100);
+          const badgeClass = det.violation.includes('Tampered') ? 'alert' : 
+                            det.violation.includes('Spacing') ? 'warning' : 'alert';
+          
+          // Use plate_image from detection if available, otherwise try evidence store
+          let plateImg = det.plate_image;
+          if (!plateImg) {
+            const evidence = getEvidenceByPlate(det.detected_plate);
+            plateImg = evidence && evidence.image ? evidence.image : 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="200" height="60"%3E%3Crect width="200" height="60" fill="%23f0f0f0"/%3E%3Ctext x="50%25" y="50%25" text-anchor="middle" dy=".3em" fill="%23999" font-family="Arial" font-size="12"%3ENo Image%3C/text%3E%3C/svg%3E';
+          }
+
+          return `
+            <div class="detection-card">
+              <div class="detection-card-img" style="padding:0; overflow:hidden; background:#000;">
+                <img src="${plateImg}" alt="Plate ${det.detected_plate}" style="width:100%; height:100%; object-fit:contain;" />
+              </div>
+              <div class="detection-card-body">
+                <div class="detection-row">
+                  <span class="detection-label">Detected Plate</span>
+                  <span class="plate-number">${det.detected_plate}</span>
+                </div>
+                <div class="detection-row">
+                  <span class="detection-label">Correct Plate</span>
+                  <span class="detection-value">${det.correct_plate}</span>
+                </div>
+                <div class="detection-row">
+                  <span class="detection-label">Violation Type</span>
+                  <span class="badge ${badgeClass}">${det.violation}</span>
+                </div>
+                ${det.vehicle_info ? `
+                <div class="detection-row">
+                  <span class="detection-label">Registration</span>
+                  <span class="badge ${det.vehicle_info.registered ? 'success' : 'alert'}">${det.vehicle_info.registered ? 'Registered' : 'Unregistered'}</span>
+                </div>
+                ${det.vehicle_info.registered ? `
+                <div class="detection-row">
+                  <span class="detection-label">Owner</span>
+                  <span class="detection-value">${det.vehicle_info.owner_name || 'N/A'}</span>
+                </div>
+                <div class="detection-row">
+                  <span class="detection-label">Vehicle Type</span>
+                  <span class="detection-value">${det.vehicle_info.vehicle_type || 'N/A'}</span>
+                </div>
+                <div class="detection-row">
+                  <span class="detection-label">Model</span>
+                  <span class="detection-value">${det.vehicle_info.model || 'N/A'}</span>
+                </div>
+                ` : ''}
+                ` : ''}
+                <div class="detection-row">
+                  <span class="detection-label">Confidence</span>
+                  <span class="detection-value" style="color:var(--success); font-weight:600;">${confidence}%</span>
+                </div>
+                <button class="btn-evidence" 
+                        data-plate="${det.detected_plate}" 
+                        data-corrected="${det.correct_plate}" 
+                        data-violation="${det.violation}" 
+                        data-confidence="${confidence}">
+                  <span class="material-symbols-outlined" style="font-size:16px">photo_camera</span> View Evidence
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        // Show grid, hide loading
+        loadingState.style.display = 'none';
+        detectionsGrid.style.display = 'grid';
+
+        // Wire up evidence buttons
+        wireUpEvidenceButtons();
+
+      } catch (e) {
+        console.error('Error loading detections:', e);
+        loadingState.style.display = 'none';
+        emptyState.style.display = 'block';
+      }
+    }
+
+    // ============ Evidence Modal Logic ============
+    const evidenceModal = document.getElementById('evidenceModal');
+    const evidenceModalImg = document.getElementById('evidenceModalImg');
+    const evidenceModalDetails = document.getElementById('evidenceModalDetails');
+    const evidenceModalClose = document.getElementById('evidenceModalClose');
+
+    evidenceModalClose.addEventListener('click', () => {
+      evidenceModal.classList.remove('active');
+    });
+    evidenceModal.addEventListener('click', (e) => {
+      if (e.target === evidenceModal) evidenceModal.classList.remove('active');
+    });
+
+    function wireUpEvidenceButtons() {
+      document.querySelectorAll('.btn-evidence').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const plate = btn.dataset.plate;
+          const corrected = btn.dataset.corrected;
+          const violation = btn.dataset.violation;
+          const confidence = btn.dataset.confidence;
+
+          // Try to load evidence image from localStorage
+          const evidence = getEvidenceByPlate(plate);
+          const imgSrc = evidence ? evidence.image : '';
+
+          if (imgSrc) {
+            evidenceModalImg.src = imgSrc;
+            evidenceModalImg.style.display = 'block';
+          } else {
+            evidenceModalImg.src = '';
+            evidenceModalImg.style.display = 'none';
+          }
+
+          evidenceModalDetails.innerHTML = `
+            ${!imgSrc ? '<p style="padding:24px 0 8px; text-align:center; color:var(--text-muted); font-size:13px;"><span class="material-symbols-outlined" style="font-size:32px; display:block; margin-bottom:8px;">image_not_supported</span>No evidence frame captured yet.<br>Run video analysis on the Dashboard first.</p>' : ''}
+            <div class="detection-row">
+              <span class="detection-label">Detected Plate</span>
+              <span class="plate-number">${plate}</span>
+            </div>
+            <div class="detection-row">
+              <span class="detection-label">Correct Plate</span>
+              <span class="detection-value">${corrected}</span>
+            </div>
+            <div class="detection-row">
+              <span class="detection-label">Violation</span>
+              <span class="badge alert">${violation}</span>
+            </div>
+            <div class="detection-row">
+              <span class="detection-label">Confidence</span>
+              <span class="detection-value" style="color:var(--success); font-weight:600;">${confidence}%</span>
+            </div>
+          `;
+          evidenceModal.classList.add('active');
+        });
+      });
+    }
+
+    // Load detections on page load
+    window.addEventListener('load', loadDetections);
+  </script>
+</body>
+</html>

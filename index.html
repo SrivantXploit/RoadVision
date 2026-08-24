@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RoadVision — Dashboard</title>
+  <meta name="description" content="RoadVision AI Dashboard — upload traffic footage, detect illegal number plates, and view analysis results." />
+  <style>html,body{background:#0D141D;margin:0;padding:0;}</style>
+  <link rel="stylesheet" href="styles.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet" />
+</head>
+<body>
+  <div class="app-layout">
+    <!-- Sidebar Slot -->
+    <div id="sidebar-slot"></div>
+
+    <!-- Main Area -->
+    <div class="main-area">
+      <!-- Header Slot -->
+      <div id="header-slot"></div>
+
+      <!-- Main Content -->
+      <div class="main-content">
+
+        <!-- Hero Section -->
+        <section class="hero-section">
+          <div class="hero-bg-gradient"></div>
+          <div class="hero-bg-glow"></div>
+          <div class="hero-content">
+            <h1>RoadVision</h1>
+            <p>AI-powered Number Plate Security Monitoring</p>
+            <div class="hero-actions">
+              <a href="monitoring.html" class="btn-primary" style="gap:8px;">
+                <span class="material-symbols-outlined" style="font-size:18px">play_arrow</span>
+                Launch Monitoring
+              </a>
+              <a href="history.html" class="btn-outline" style="gap:8px;">
+                <span class="material-symbols-outlined" style="font-size:18px">history</span>
+                View History
+              </a>
+            </div>
+          </div>
+        </section>
+
+        <!-- Premium Data Grid -->
+        <div class="data-grid">
+
+          <!-- Active Camera (2 col) -->
+          <div class="grid-card col-span-2">
+            <div class="card-label">
+              <h3>Active Camera</h3>
+              <span class="material-symbols-outlined">videocam_off</span>
+            </div>
+            <div class="card-center">
+              <span class="material-symbols-outlined">photo_camera</span>
+              <p>Awaiting video source</p>
+              <span class="card-hint">Connect stream to initialize</span>
+            </div>
+          </div>
+
+          <!-- System Status (2 col) -->
+          <div class="grid-card col-span-2">
+            <div class="card-label">
+              <h3>System Status</h3>
+              <span class="material-symbols-outlined">dns</span>
+            </div>
+            <div class="card-body" style="justify-content:center; gap:20px; padding:0 8px;">
+              <div class="status-row">
+                <span>Core Infrastructure</span>
+                <span class="status-badge ready">READY</span>
+              </div>
+              <div class="status-row">
+                <span>Database Connection</span>
+                <span class="status-badge ready">STABLE</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Detection Engine (2 col) -->
+          <div class="grid-card col-span-2" style="position:relative; overflow:hidden;">
+            <div style="position:absolute; right:-32px; top:-32px; width:128px; height:128px; background:var(--primary-glow); border-radius:50%; filter:blur(40px); pointer-events:none;"></div>
+            <div class="card-label" style="position:relative; z-index:1;">
+              <h3>Detection Engine</h3>
+              <span class="material-symbols-outlined">bar_chart</span>
+            </div>
+            <div class="card-center" style="position:relative; z-index:1;">
+              <div class="engine-indicator">
+                <div class="dot"></div>
+              </div>
+              <p>Model Initialized</p>
+              <span class="card-hint">Standing by for inference</span>
+            </div>
+          </div>
+
+          <!-- Processing Status (3 col) -->
+          <div class="grid-card col-span-3">
+            <div class="card-label">
+              <h3>Processing Status</h3>
+              <span class="material-symbols-outlined">show_chart</span>
+            </div>
+            <div class="processing-stats">
+              <div class="stat-block">
+                <div class="stat-big" id="totalPlatesScanned">0</div>
+                <div class="stat-unit">FRAMES/SEC</div>
+              </div>
+              <div class="stat-divider"></div>
+              <div class="stat-block">
+                <div class="stat-big" id="illegalPlatesFound">0</div>
+                <div class="stat-unit">QUEUE DEPTH</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Recent Detection + Latest Export (3 col, sub-grid) -->
+          <div class="col-span-3 sub-grid">
+            <!-- Recent Detection -->
+            <div class="grid-card">
+              <div class="card-label">
+                <h3>Recent Detection</h3>
+                <span class="material-symbols-outlined">directions_car</span>
+              </div>
+              <div class="card-center">
+                <span class="material-symbols-outlined" style="opacity:0.5;">grid_view</span>
+                <span class="card-hint">No records in current session</span>
+              </div>
+            </div>
+            <!-- Latest Export -->
+            <div class="grid-card">
+              <div class="card-label">
+                <h3>Latest Export</h3>
+                <span class="material-symbols-outlined">cloud_download</span>
+              </div>
+              <div class="card-center">
+                <span class="material-symbols-outlined" style="opacity:0.5;">folder_off</span>
+                <span class="card-hint">No active export jobs</span>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Upload Traffic Video -->
+        <div style="margin-top:48px;">
+          <div class="section-header" style="justify-content: center; gap: 12px;">
+            <h2>Upload Traffic Video</h2>
+            <span class="badge primary" style="gap:4px;">
+              <span class="material-symbols-outlined" style="font-size:14px">videocam</span>
+              Max 60 sec
+            </span>
+          </div>
+
+          <!-- Upload Zone (visible before upload) -->
+          <div class="upload-zone" id="uploadZone" data-glare="false">
+            <div class="upload-zone-inner">
+              <span class="material-symbols-outlined upload-icon">cloud_upload</span>
+              <p class="upload-title">Drag & drop your traffic video here</p>
+              <p class="upload-subtitle">or click to browse • MP4, MOV, WEBM • Max 1 minute</p>
+            </div>
+            <input type="file" id="videoInput" accept="video/mp4,video/mov,video/webm,video/quicktime" hidden />
+          </div>
+
+          <!-- Error Message -->
+          <div class="upload-error" id="uploadError" style="display:none;">
+            <span class="material-symbols-outlined" style="font-size:18px">error</span>
+            <span id="errorText">Video must be 60 seconds or shorter.</span>
+          </div>
+
+          <!-- Video Preview (visible after upload) -->
+          <div class="video-preview-section" id="videoPreview" style="display:none;">
+            <div class="frame-viewer" style="margin-bottom:16px;" data-glare="false">
+              <video id="videoPlayer" controls style="width:100%; height:100%; object-fit:contain; background:#000;"></video>
+              <!-- Bounding box overlay for violations -->
+              <div class="bbox suspicious" id="violationBbox" style="display:none; top:35%; left:40%; width:20%; height:12%;">
+                <div class="bbox-label">
+                  <span class="material-symbols-outlined" style="font-size:10px">warning</span>
+                  Illegal Plate
+                </div>
+              </div>
+            </div>
+
+            <!-- Timeline Scrubber -->
+            <div class="timeline-scrubber" id="timelineScrubber">
+              <div class="timeline-track" id="timelineTrack">
+                <div class="timeline-progress" id="timelineProgress"></div>
+                <div class="timeline-playhead" id="timelinePlayhead"></div>
+                <div class="timeline-markers" id="timelineMarkers"></div>
+              </div>
+              <div class="timeline-time">
+                <span id="timelineCurrent">0:00</span>
+                <span id="timelineDuration">0:00</span>
+              </div>
+            </div>
+
+            <!-- File Info & Actions -->
+            <div class="video-actions">
+              <div class="video-file-info">
+                <span class="material-symbols-outlined" style="font-size:20px; color:var(--primary)">movie</span>
+                <div>
+                  <p class="video-filename" id="videoFilename">video.mp4</p>
+                  <p class="video-meta" id="videoMeta">0:00 • 0 MB</p>
+                </div>
+              </div>
+              <div style="display:flex; gap:10px;">
+                <button class="btn-outline" id="removeVideoBtn">
+                  <span class="material-symbols-outlined" style="font-size:18px">delete</span>
+                  Remove
+                </button>
+                <button class="btn-primary" id="analyzeBtn">
+                  <span class="material-symbols-outlined" style="font-size:18px">search</span>
+                  Analyze Video
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Processing Indicator -->
+          <div class="processing-indicator" id="processingIndicator" style="display:none;">
+            <div class="processing-spinner"></div>
+            <div>
+              <p style="font-weight:600; font-size:15px;">Analyzing video frames...</p>
+              <p style="font-size:13px; color:var(--text-muted); margin-top:4px;">Running detection pipeline: Vehicle → Plate → CRNN → Pattern Analysis</p>
+            </div>
+          </div>
+
+          <!-- Detection Results (visible after analysis) -->
+          <div id="detectionResults" style="display:none; margin-top:32px;">
+            <div class="section-header" style="margin-bottom:16px;">
+              <h2>Detection Results</h2>
+              <span class="badge alert" id="resultsCount">
+                <span class="material-symbols-outlined" style="font-size:14px">warning</span>
+                0 Violations
+              </span>
+            </div>
+
+            <div class="detections-grid" id="resultsGrid">
+              <!-- Results will be injected here by JS -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom spacer -->
+        <div style="height:48px;"></div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- Evidence Modal -->
+  <div class="evidence-modal" id="evidenceModal">
+    <div class="evidence-modal-content">
+      <button class="evidence-modal-close" id="evidenceModalClose">
+        <span class="material-symbols-outlined">close</span>
+      </button>
+      <img id="evidenceModalImg" src="" alt="Evidence frame" />
+      <div class="evidence-modal-details" id="evidenceModalDetails"></div>
+    </div>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="components/loader.js"></script>
+  <script src="components/evidence-store.js"></script>
+  <script src="components/glare-hover.js"></script>
+  <script src="api-client.js"></script>
+  <script>
+    // ============ Update Stats with Real Data ============
+    async function updateDashboardStats() {
+      try {
+        const stats = await RoadVisionAPI.Detection.getStats();
+        document.getElementById('totalPlatesScanned').textContent = stats.total_detections;
+        document.getElementById('illegalPlatesFound').textContent = stats.violations;
+        // Detection accuracy shown in a different card if needed
+      } catch (e) {
+        console.error('Error loading stats:', e);
+      }
+    }
+    
+    // Update stats on page load
+    window.addEventListener('load', updateDashboardStats);
+    
+    // ============ Video Upload Logic ============
+    const uploadZone = document.getElementById('uploadZone');
+    const videoInput = document.getElementById('videoInput');
+    const uploadError = document.getElementById('uploadError');
+    const errorText = document.getElementById('errorText');
+    const videoPreview = document.getElementById('videoPreview');
+    const videoPlayer = document.getElementById('videoPlayer');
+    const videoFilename = document.getElementById('videoFilename');
+    const videoMeta = document.getElementById('videoMeta');
+    const removeVideoBtn = document.getElementById('removeVideoBtn');
+    const analyzeBtn = document.getElementById('analyzeBtn');
+    const processingIndicator = document.getElementById('processingIndicator');
+    const detectionResults = document.getElementById('detectionResults');
+    const resultsGrid = document.getElementById('resultsGrid');
+    const resultsCount = document.getElementById('resultsCount');
+    const violationBbox = document.getElementById('violationBbox');
+
+    let uploadedFile = null;
+
+    // Click to upload
+    uploadZone.addEventListener('click', () => {
+      videoInput.click();
+    });
+
+    // Drag and drop
+    uploadZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      uploadZone.classList.add('drag-over');
+    });
+    uploadZone.addEventListener('dragleave', () => {
+      uploadZone.classList.remove('drag-over');
+    });
+    uploadZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      uploadZone.classList.remove('drag-over');
+      const file = e.dataTransfer.files[0];
+      if (file) handleFileSelect(file);
+    });
+
+    // File input change
+    videoInput.addEventListener('change', (e) => {
+      if (e.target.files[0]) handleFileSelect(e.target.files[0]);
+    });
+
+    function handleFileSelect(file) {
+      // Validate type
+      const validTypes = ['video/mp4', 'video/webm', 'video/quicktime', 'video/mov'];
+      if (!validTypes.includes(file.type)) {
+        showError('Unsupported format. Use MP4, MOV, or WEBM.');
+        return;
+      }
+
+      // Create a temporary video element to check duration
+      const tempVideo = document.createElement('video');
+      tempVideo.preload = 'metadata';
+      tempVideo.onloadedmetadata = function () {
+        URL.revokeObjectURL(tempVideo.src);
+        if (tempVideo.duration > 60) {
+          showError('Video must be 60 seconds or shorter.');
+          return;
+        }
+        // Valid file
+        uploadedFile = file;
+        hideError();
+        showPreview(file, tempVideo.duration);
+      };
+      tempVideo.onerror = function () {
+        showError('Could not read video file.');
+      };
+      tempVideo.src = URL.createObjectURL(file);
+    }
+
+    function showError(msg) {
+      errorText.textContent = msg;
+      uploadError.style.display = 'flex';
+      setTimeout(() => { uploadError.style.display = 'none'; }, 5000);
+    }
+
+    function hideError() {
+      uploadError.style.display = 'none';
+    }
+
+    function showPreview(file, duration) {
+      uploadZone.style.display = 'none';
+      videoPreview.style.display = 'block';
+      detectionResults.style.display = 'none';
+
+      const url = URL.createObjectURL(file);
+      videoPlayer.src = url;
+
+      videoFilename.textContent = file.name;
+      const sizeMB = (file.size / (1024 * 1024)).toFixed(1);
+      const mins = Math.floor(duration / 60);
+      const secs = Math.floor(duration % 60).toString().padStart(2, '0');
+      videoMeta.textContent = `${mins}:${secs} • ${sizeMB} MB`;
+    }
+
+    // Remove video
+    removeVideoBtn.addEventListener('click', () => {
+      uploadedFile = null;
+      videoPlayer.src = '';
+      videoInput.value = '';
+      videoPreview.style.display = 'none';
+      uploadZone.style.display = 'flex';
+      detectionResults.style.display = 'none';
+      violationBbox.style.display = 'none';
+    });
+
+    // ---- Analysis state tracking ----
+    let isAnalyzing = false;
+
+    // Warn user before leaving during analysis
+    window.addEventListener('beforeunload', (e) => {
+      if (isAnalyzing) {
+        e.preventDefault();
+        e.returnValue = 'Video analysis is still running. Are you sure you want to leave?';
+        return e.returnValue;
+      }
+    });
+
+    // Also intercept sidebar navigation clicks during analysis
+    document.querySelectorAll('.sidebar a, .nav-link').forEach(link => {
+      link.addEventListener('click', (e) => {
+        if (isAnalyzing) {
+          const leave = confirm('⚠️ Video analysis is still running.\n\nIf you leave now, the analysis will stop and results will be lost.\n\nLeave anyway?');
+          if (!leave) {
+            e.preventDefault();
+            return;
+          }
+        }
+      });
+    });
+
+    // Restore previous results on page load (if user navigated away and came back)
+    try {
+      const cached = sessionStorage.getItem('roadvision_last_results');
+      if (cached) {
+        const cachedResults = JSON.parse(cached);
+        if (cachedResults && cachedResults.length > 0) {
+          displayResults(cachedResults);
+          // Show a subtle indicator that these are previous results
+          resultsCount.textContent = `${cachedResults.length} (Previous)`;
+          resultsCount.className = 'badge';
+          resultsCount.style.background = 'var(--text-muted)';
+        }
+      }
+    } catch (e) { /* ignore parse errors */ }
+
+    // Analyze button — direct fetch, waits for results
+    analyzeBtn.addEventListener('click', async () => {
+      if (!uploadedFile) return;
+      isAnalyzing = true;
+      analyzeBtn.disabled = true;
+      analyzeBtn.innerHTML = '<span class="material-symbols-outlined" style="font-size:18px">hourglass_top</span> Analyzing...';
+      processingIndicator.style.display = 'flex';
+      detectionResults.style.display = 'none';
+      clearBoundingBoxes();
+
+      try {
+        const formData = new FormData();
+        formData.append('video', uploadedFile);
+
+        const response = await fetch('http://localhost:8000/analyze-video', {
+          method: 'POST',
+          body: formData
+        });
+
+        if (!response.ok) throw new Error(`Server error: ${response.status}`);
+
+        const data = await response.json();
+        isAnalyzing = false;
+        processingIndicator.style.display = 'none';
+        resetAnalyzeBtn();
+
+        if (!data.detections || data.detections.length === 0) {
+          showNoDetections();
+          sessionStorage.removeItem('roadvision_last_results');
+          return;
+        }
+
+        console.log(`Received ${data.detections.length} detections from backend`);
+
+        // Cache results so they survive page reloads
+        try {
+          sessionStorage.setItem('roadvision_last_results', JSON.stringify(data.detections));
+        } catch (e) { /* ignore */ }
+
+        await updateDashboardStats();
+        displayResults(data.detections);
+
+      } catch (err) {
+        isAnalyzing = false;
+        console.error('Analysis failed:', err);
+        processingIndicator.style.display = 'none';
+        resetAnalyzeBtn();
+        detectionResults.style.display = 'block';
+        resultsCount.className = 'badge alert';
+        resultsCount.textContent = 'Error';
+        resultsGrid.innerHTML = `
+          <div style="grid-column:1/-1; text-align:center; padding:40px 20px;">
+            <span class="material-symbols-outlined" style="font-size:48px; color:var(--error); display:block; margin-bottom:12px;">error</span>
+            <p style="font-size:15px; font-weight:600; color:var(--text-primary); margin-bottom:6px;">Analysis failed</p>
+            <p style="font-size:13px; color:var(--text-muted);">${err.message}</p>
+            <p style="font-size:12px; color:var(--text-muted); margin-top:8px;">Check that the backend is running at http://localhost:8000</p>
+          </div>
+        `;
+      }
+    });
+
+
+    function resetAnalyzeBtn() {
+      analyzeBtn.disabled = false;
+      analyzeBtn.innerHTML = '<span class="material-symbols-outlined" style="font-size:18px">search</span> Analyze Video';
+    }
+
+    function showNoDetections() {
+      detectionResults.style.display = 'block';
+      resultsCount.innerHTML = '<span class="material-symbols-outlined" style="font-size:14px">check_circle</span> Clean';
+      resultsCount.className = 'badge success';
+      resultsGrid.innerHTML = `
+        <div style="grid-column:1/-1; text-align:center; padding:40px 20px;">
+          <span class="material-symbols-outlined" style="font-size:48px; color:var(--success); display:block; margin-bottom:12px;">verified</span>
+          <p style="font-size:16px; font-weight:600; color:var(--text-primary); margin-bottom:6px;">No illegal number plate patterns detected.</p>
+          <p style="font-size:13px; color:var(--text-muted);">All plates in this video appear to follow standard formatting.</p>
+        </div>
+      `;
+    }
+
+    function clearBoundingBoxes() {
+      // Remove any previously added dynamic bounding boxes
+      const frameViewer = document.querySelector('.video-preview-section .frame-viewer');
+      if (frameViewer) {
+        frameViewer.querySelectorAll('.bbox-dynamic').forEach(el => el.remove());
+      }
+      violationBbox.style.display = 'none';
+    }
+
+    function renderBoundingBoxes(detections) {
+      const frameViewer = document.querySelector('.video-preview-section .frame-viewer');
+      if (!frameViewer) return;
+
+      detections.forEach((r) => {
+        if (!r.bbox || r.bbox.length < 4) return;
+        const [x, y, w, h] = r.bbox; // values as percentages
+        const box = document.createElement('div');
+        box.className = 'bbox suspicious bbox-dynamic';
+        box.style.cssText = `position:absolute; top:${y}%; left:${x}%; width:${w}%; height:${h}%; display:block;`;
+        box.innerHTML = `<div class="bbox-label"><span class="material-symbols-outlined" style="font-size:10px">warning</span> ${r.detected_plate}</div>`;
+        frameViewer.appendChild(box);
+      });
+    }
+
+    function displayResults(results) {
+      detectionResults.style.display = 'block';
+      resultsCount.className = 'badge alert';
+      resultsCount.innerHTML = `<span class="material-symbols-outlined" style="font-size:14px">warning</span> ${results.length} Violation${results.length !== 1 ? 's' : ''}`;
+      resultsGrid.innerHTML = '';
+
+      // Render bounding boxes on video
+      renderBoundingBoxes(results);
+
+      // Capture evidence frames for each violation
+      results.forEach((r) => {
+        if (r.violation) {
+          const evidenceDataUrl = captureEvidenceFrame(videoPlayer, r);
+          saveEvidence(r, evidenceDataUrl);
+          r._evidenceImage = evidenceDataUrl;
+        }
+      });
+
+      results.forEach((r) => {
+        const conf = Math.round(r.confidence * 100);
+        const confColor = conf >= 90 ? 'var(--success)' : 'var(--warning)';
+        const card = document.createElement('div');
+        card.className = 'detection-card';
+
+        // Use plate_image (YOLO crop from backend) as primary evidence;
+        // fall back to captured video frame if crop not available
+        const imgSrc = r.plate_image || r._evidenceImage || '';
+        const correctedDisplay = r.correct_plate || '— (No correction needed)';
+        const imgSection = imgSrc
+          ? `<div class="detection-card-img" style="padding:0; overflow:hidden;"><img src="${imgSrc}" alt="Evidence: ${r.detected_plate}" style="width:100%; height:100%; object-fit:cover;" /></div>`
+          : `<div class="detection-card-img" style="background:#fff; display:flex; align-items:center; justify-content:center; font-size:24px; font-weight:700; letter-spacing:3px; color:#111; font-family:'Courier New',monospace; border-bottom:1px solid var(--border-color);">${r.detected_plate}</div>`;
+
+        const violationBadge = r.violation
+          ? `<span class="badge alert">${r.violation}</span>`
+          : `<span class="badge success">None (Legal)</span>`;
+
+        card.innerHTML = `
+          ${imgSection}
+          <div class="detection-card-body">
+            <div class="detection-row">
+              <span class="detection-label">Detected Plate</span>
+              <span class="plate-number">${r.detected_plate}</span>
+            </div>
+            <div class="detection-row">
+              <span class="detection-label">Correct Plate</span>
+              <span class="detection-value" style="color:${r.correct_plate ? 'var(--warning)' : 'var(--text-muted)'}">${correctedDisplay}</span>
+            </div>
+            <div class="detection-row">
+              <span class="detection-label">Violation Type</span>
+              ${violationBadge}
+            </div>
+            <div class="detection-row">
+              <span class="detection-label">Confidence</span>
+              <span class="detection-value" style="color:${confColor}; font-weight:600;">${conf}%</span>
+            </div>
+            ${r.frame ? `<div class="detection-row"><span class="detection-label">Frame</span><span class="detection-value">#${r.frame}</span></div>` : ''}
+            ${r.frames_seen ? `<div class="detection-row"><span class="detection-label">Stability</span><span class="detection-value" style="color:var(--success); font-weight:600;">${r.frames_seen} frames</span></div>` : ''}
+            ${imgSrc ? `<button class="btn-evidence" onclick="openEvidenceModal('${imgSrc.replace(/'/g, "\\'")}', '${r.detected_plate}', '${correctedDisplay}', '${r.violation || 'None'}', ${conf})"><span class="material-symbols-outlined" style="font-size:16px">photo_camera</span> View Evidence</button>` : ''}
+          </div>
+        `;
+        resultsGrid.appendChild(card);
+      });
+
+      // Scroll to results
+      detectionResults.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+      // Render detection markers on timeline
+      renderTimelineMarkers(results);
+    }
+
+    // ============ Timeline Scrubber ============
+    const timelineTrack = document.getElementById('timelineTrack');
+    const timelineProgress = document.getElementById('timelineProgress');
+    const timelinePlayhead = document.getElementById('timelinePlayhead');
+    const timelineMarkers = document.getElementById('timelineMarkers');
+    const timelineCurrent = document.getElementById('timelineCurrent');
+    const timelineDuration = document.getElementById('timelineDuration');
+
+    const FPS = 30; // assumed frame rate for frame-to-time conversion
+    let currentResults = [];
+
+    // Format seconds to m:ss
+    function formatTime(sec) {
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60).toString().padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    // Update timeline on video time change
+    videoPlayer.addEventListener('loadedmetadata', () => {
+      timelineDuration.textContent = formatTime(videoPlayer.duration);
+    });
+
+    videoPlayer.addEventListener('timeupdate', () => {
+      if (!videoPlayer.duration) return;
+      const pct = (videoPlayer.currentTime / videoPlayer.duration) * 100;
+      timelineProgress.style.width = pct + '%';
+      timelinePlayhead.style.left = pct + '%';
+      timelineCurrent.textContent = formatTime(videoPlayer.currentTime);
+
+      // Highlight markers near current time
+      highlightNearbyMarkers(videoPlayer.currentTime);
+    });
+
+    // Click on timeline track to seek
+    timelineTrack.addEventListener('click', (e) => {
+      if (!videoPlayer.duration) return;
+      const rect = timelineTrack.getBoundingClientRect();
+      const pct = (e.clientX - rect.left) / rect.width;
+      videoPlayer.currentTime = pct * videoPlayer.duration;
+    });
+
+    // Render detection markers on the timeline
+    function renderTimelineMarkers(results) {
+      timelineMarkers.innerHTML = '';
+      currentResults = results;
+
+      if (!videoPlayer.duration) return;
+
+      results.forEach((r, idx) => {
+        if (!r.frame) return;
+        const timeSec = r.frame / FPS;
+        const pct = (timeSec / videoPlayer.duration) * 100;
+        if (pct > 100) return;
+
+        const marker = document.createElement('div');
+        marker.className = 'timeline-marker';
+        marker.style.left = pct + '%';
+        marker.dataset.index = idx;
+
+        // Tooltip
+        const tooltip = document.createElement('div');
+        tooltip.className = 'timeline-marker-tooltip';
+        tooltip.innerHTML = `<strong>${r.detected_plate}</strong><br>${r.violation}`;
+        marker.appendChild(tooltip);
+
+        // Click to jump
+        marker.addEventListener('click', (e) => {
+          e.stopPropagation();
+          videoPlayer.currentTime = timeSec;
+          videoPlayer.pause();
+          // Scroll to the corresponding detection card
+          const cards = resultsGrid.querySelectorAll('.detection-card');
+          if (cards[idx]) {
+            cards[idx].scrollIntoView({ behavior: 'smooth', block: 'center' });
+            cards[idx].style.outline = '2px solid var(--error)';
+            setTimeout(() => { cards[idx].style.outline = ''; }, 2000);
+          }
+        });
+
+        timelineMarkers.appendChild(marker);
+      });
+    }
+
+    // Highlight markers near the playhead
+    function highlightNearbyMarkers(currentTime) {
+      const markers = timelineMarkers.querySelectorAll('.timeline-marker');
+      markers.forEach((marker, idx) => {
+        const r = currentResults[marker.dataset.index];
+        if (!r || !r.frame) return;
+        const markerTime = r.frame / FPS;
+        const diff = Math.abs(currentTime - markerTime);
+        if (diff < 0.5) {
+          marker.classList.add('active');
+        } else {
+          marker.classList.remove('active');
+        }
+      });
+    }
+
+    // ============ Evidence Modal ============
+    const evidenceModal = document.getElementById('evidenceModal');
+    const evidenceModalImg = document.getElementById('evidenceModalImg');
+    const evidenceModalDetails = document.getElementById('evidenceModalDetails');
+    const evidenceModalClose = document.getElementById('evidenceModalClose');
+
+    function openEvidenceModal(imgSrc, plate, corrected, violation, confidence) {
+      evidenceModalImg.src = imgSrc;
+      evidenceModalDetails.innerHTML = `
+        <div class="detection-row"><span class="detection-label">Detected Plate</span><span class="plate-number">${plate}</span></div>
+        <div class="detection-row"><span class="detection-label">Correct Plate</span><span class="detection-value">${corrected}</span></div>
+        <div class="detection-row"><span class="detection-label">Violation</span><span class="badge alert">${violation}</span></div>
+        <div class="detection-row"><span class="detection-label">Confidence</span><span class="detection-value" style="color:var(--success); font-weight:600;">${confidence}%</span></div>
+      `;
+      evidenceModal.classList.add('active');
+    }
+
+    evidenceModalClose.addEventListener('click', () => {
+      evidenceModal.classList.remove('active');
+    });
+    evidenceModal.addEventListener('click', (e) => {
+      if (e.target === evidenceModal) evidenceModal.classList.remove('active');
+    });
+  </script>
+
+</body>
+</html>
